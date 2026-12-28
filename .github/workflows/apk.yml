@@ -2,7 +2,7 @@ name: APK derle
 
 on:
   push:
-    branches: [ main, tr-gelistirme ]
+    branches: [ tr-gelistirme ]
   workflow_dispatch:
 
 permissions:
@@ -39,6 +39,6 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: ImageToolbox-APK
-          path: app/build/outputs/apk/foss/debug/*.apk
+          name: ImageToolbox-arm64-APK
+          path: app/build/outputs/apk/foss/debug/*arm64-v8a*.apk
           if-no-files-found: error
