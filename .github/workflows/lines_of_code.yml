@@ -1,0 +1,32 @@
+name: Lines of code
+
+on:
+  schedule:
+    - cron: '51 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  count:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Update lines of code badge
+        shell: bash
+        run: |
+          lines=$(git grep -c '^' HEAD -- '*.kt' '*.kts' | awk -F: '{n += $NF} END {print n}')
+          endpoint="https://lines-of-code-badge.malik-mirov3.workers.dev/update"
+          token=$(curl -fsS --get "$ACTIONS_ID_TOKEN_REQUEST_URL" \
+            -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            --data-urlencode "audience=$endpoint/$lines" | jq -er '.value')
+          echo "::add-mask::$token"
+          curl -fsS --retry 3 -X POST "$endpoint" -H "Authorization: Bearer $token" |
+            jq -e --arg sha "$GITHUB_SHA" --argjson lines "$lines" \
+              'select(.sha == $sha and .lines == $lines)'

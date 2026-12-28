@@ -1,0 +1,96 @@
+/*
+ * ImageToolbox is an image editor for android
+ * Copyright (c) 2026 T8RIN (Malik Mukhametzyanov)
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * You should have received a copy of the Apache License
+ * along with this program.  If not, see <http://www.apache.org/licenses/LICENSE-2.0>.
+ */
+
+package com.t8rin.imagetoolbox.core.utils
+
+import com.t8rin.imagetoolbox.core.domain.utils.cast
+import com.t8rin.imagetoolbox.core.resources.BuildConfig
+import org.w3c.dom.Element
+import java.io.InputStream
+import javax.xml.parsers.DocumentBuilderFactory
+
+private fun isNeedUpdate(
+    currentName: String,
+    updateName: String,
+    allowBetas: Boolean
+): Boolean {
+    val betaList = listOf(
+        "alpha", "beta", "rc"
+    )
+
+    val currentVersionCodeString = currentName.toVersionCodeString(betaList)
+    val updateVersionCodeString = updateName.toVersionCodeString(betaList)
+
+    val maxLength = maxOf(currentVersionCodeString.length, updateVersionCodeString.length)
+
+    val currentVersionCode = currentVersionCodeString.padEnd(maxLength, '0').toIntOrNull() ?: -1
+    val updateVersionCode = updateVersionCodeString.padEnd(maxLength, '0').toIntOrNull() ?: -1
+
+    return !updateName.startsWith(currentName) && if (betaList.all { it !in updateName }) {
+        updateVersionCode > currentVersionCode
+    } else {
+        (allowBetas || betaList.any { it in currentName }) && updateVersionCode > currentVersionCode
+    }
+}
+
+fun InputStream.parseChangelog(
+    allowBetas: Boolean,
+    currentName: String = BuildConfig.VERSION_NAME
+): Changelog? {
+    val entries = DocumentBuilderFactory.newInstance()
+        .newDocumentBuilder().parse(this)
+        .getElementsByTagName("entry")
+
+    for (index in 0 until entries.length) {
+        val entry = entries.item(index).cast<Element>()
+        val tag = entry.getElementsByTagName("title").item(0)?.textContent ?: continue
+
+        if (isNeedUpdate(currentName, tag, allowBetas)) {
+            return Changelog(
+                tag = tag,
+                changelog = entry.getElementsByTagName("content").item(0)?.textContent.orEmpty()
+            )
+        }
+    }
+
+    return null
+}
+
+data class Changelog(
+    val tag: String,
+    val changelog: String
+)
+
+private fun String.toVersionCodeString(betaList: List<String>): String {
+    return replace(
+        regex = Regex("0\\d"),
+        transform = {
+            it.value.replace("0", "")
+        }
+    ).replace("-", "")
+        .replace(".", "")
+        .replace("_", "")
+        .let { version ->
+            if (betaList.any { it in version }) version
+            else version + "4"
+        }
+        .replace("alpha", "1")
+        .replace("beta", "2")
+        .replace("rc", "3")
+        .replace("foss", "")
+        .replace("jxl", "")
+}
